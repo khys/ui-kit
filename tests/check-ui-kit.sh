@@ -17,3 +17,7 @@ echo "ui-kit guards OK"
 # 線画アイコンは ui-kit 側に置く（絵文字アイコンへ戻らないための入口）。
 grep -q "enum class FlatIconKind" ui-kit/src/main/java/io/github/khys/uikit/FlatIcons.kt \
   || { echo "FlatIcons missing" >&2; exit 1; }
+# 主ボタン文字色ガード: 暗テーマで明るくなった accent 上の白文字は
+# 弱いため、FlatButton は flatOnAccent で選ぶこと（白固定に戻らない）。
+grep -q "contentColor = flatOnAccent(accent)" "$src" \
+  || { echo "FlatButton on-accent text color missing" >&2; exit 1; }

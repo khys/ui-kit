@@ -23,5 +23,8 @@ class FlatChipTest {
         assertEquals(Color.White, flatOnAccent(Color(0xFF00796B))) // 濃いティール
         assertEquals(Color.Black, flatOnAccent(Color(0xFFFFC107))) // 明るい黄
         assertEquals(Color.Black, flatOnAccent(Color.White))
+        // 青 #1565C0: 明テーマは白、暗テーマ（白へ35%寄せた #679BD6）は黒。
+        assertEquals(Color.White, flatOnAccent(Color(0xFF1565C0)))
+        assertEquals(Color.Black, flatOnAccent(Color(0xFF679BD6)))
     }
 }

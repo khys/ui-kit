@@ -142,9 +142,9 @@ private val LocalFlatAccent = staticCompositionLocalOf { FlatColors.Navy }
 
 private fun flatColorScheme(accent: Color, p: FlatPalette) =
     if (p.dark) darkColorScheme(
-        primary = accent, onPrimary = Color.White,
+        primary = accent, onPrimary = flatOnAccent(accent),
         primaryContainer = p.secondaryFill, onPrimaryContainer = accent,
-        secondary = accent, onSecondary = Color.White,
+        secondary = accent, onSecondary = flatOnAccent(accent),
         secondaryContainer = p.secondaryFill, onSecondaryContainer = accent,
         background = p.background, onBackground = p.text,
         surface = p.surface, onSurface = p.text,
@@ -154,9 +154,9 @@ private fun flatColorScheme(accent: Color, p: FlatPalette) =
         surfaceContainerHighest = p.secondaryFill,
         outline = p.border, outlineVariant = p.border, error = p.error,
     ) else lightColorScheme(
-        primary = accent, onPrimary = Color.White,
+        primary = accent, onPrimary = flatOnAccent(accent),
         primaryContainer = p.secondaryFill, onPrimaryContainer = accent,
-        secondary = accent, onSecondary = Color.White,
+        secondary = accent, onSecondary = flatOnAccent(accent),
         secondaryContainer = p.secondaryFill, onSecondaryContainer = accent,
         background = p.background, onBackground = p.text,
         surface = p.surface, onSurface = p.text,
@@ -274,12 +274,15 @@ fun FlatCard(
 @Composable
 fun FlatButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val p = flatPalette()
+    val accent = flatAccent()
     Button(
         onClick = onClick, enabled = enabled,
         modifier = modifier.fillMaxWidth().padding(vertical = 6.dp).heightIn(min = 48.dp),
         shape = FlatButtonShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = flatAccent(), contentColor = Color.White,
+            // 暗テーマでは accent が白へ寄って明るくなるため、文字色は
+            // 白固定にせずコントラストの高い方を選ぶ（チップと同じ）。
+            containerColor = accent, contentColor = flatOnAccent(accent),
             disabledContainerColor = p.secondaryFill, disabledContentColor = p.muted,
         ),
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
