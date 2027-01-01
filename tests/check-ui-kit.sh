@@ -6,4 +6,11 @@ if grep -E "Elevation\([^)]*[1-9]" "$src" >/dev/null; then
   echo "non-zero elevation found" >&2; exit 1
 fi
 grep -q "safeDrawingPadding" "$src" || { echo "insets missing" >&2; exit 1; }
+# チップ／タブ高さ固定ガード: 日本語と英語でフォント行高が違い、
+# 内容依存の高さだとチップの高さが揃わない（メディアリーダーで実機確認）。
+# 固定高さ・固定行高・fontPadding無効の3点が揃っていることを守る。
+grep -q "height(FlatChipHeight)" "$src" || { echo "FlatChip fixed height missing" >&2; exit 1; }
+grep -q "height(FlatTabHeight)" "$src" || { echo "FlatTab fixed height missing" >&2; exit 1; }
+grep -q "includeFontPadding = false" "$src" || { echo "includeFontPadding=false missing" >&2; exit 1; }
+grep -q "LineHeightStyle.Trim.Both" "$src" || { echo "line height trim missing" >&2; exit 1; }
 echo "ui-kit guards OK"
