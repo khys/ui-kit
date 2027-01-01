@@ -21,3 +21,7 @@ grep -q "enum class FlatIconKind" ui-kit/src/main/java/io/github/khys/uikit/Flat
 # 弱いため、FlatButton は flatOnAccent で選ぶこと（白固定に戻らない）。
 grep -q "contentColor = flatOnAccent(accent)" "$src" \
   || { echo "FlatButton on-accent text color missing" >&2; exit 1; }
+# 歯車アイコンの外形ガード: 歯が長いと下端だけ他アイコンより下へ出て、
+# 下部タブで「設定」のラベルが下がって見える（ヘルスケア記録で実機指摘）。
+grep -q "12f + 8.2f \* cos" ui-kit/src/main/java/io/github/khys/uikit/FlatIcons.kt \
+  || { echo "settings icon outer extent regressed" >&2; exit 1; }

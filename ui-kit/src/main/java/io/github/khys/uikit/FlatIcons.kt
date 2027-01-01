@@ -87,16 +87,19 @@ fun FlatIcon(
                 line(3f, 10f, 21f, 10f)
             }
             FlatIconKind.Settings -> {
-                // 歯車：短く太い歯8つ＋輪＋中心の円
+                // 歯車：短く太い歯8つ＋輪＋中心の円。
+                // 外形の下端は他アイコン（太陽21.5／カレンダー22）と
+                // 揃える。歯を長く太くすると下端だけ21.6を超えて
+                // 下のラベルへ寄り、ラベルが下がって見える。
                 for (i in 0 until 8) {
                     val a = Math.toRadians(i * 45.0)
                     line(
-                        12f + 6.2f * cos(a).toFloat(), 12f + 6.2f * sin(a).toFloat(),
-                        12f + 8.8f * cos(a).toFloat(), 12f + 8.8f * sin(a).toFloat(),
-                        width = 3f,
+                        12f + 6.0f * cos(a).toFloat(), 12f + 6.0f * sin(a).toFloat(),
+                        12f + 8.2f * cos(a).toFloat(), 12f + 8.2f * sin(a).toFloat(),
+                        width = 2.8f,
                     )
                 }
-                circle(12f, 12f, 6.2f)
+                circle(12f, 12f, 6.0f)
                 circle(12f, 12f, 3f)
             }
             FlatIconKind.Heart -> {
