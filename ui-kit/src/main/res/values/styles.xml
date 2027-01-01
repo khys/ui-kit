@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 旧Viewダイアログ（AlertDialog/TimePickerDialog）用。
+         アプリ側で現在の明暗に応じて使い分ける。色は FlatPalettes に合わせる。 -->
+    <style name="FlatDialogLight" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#232F3E</item>
+    </style>
+    <style name="FlatDialogDark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#DCE3EA</item>
+        <item name="android:textColorPrimary">#F2F4F6</item>
+        <item name="android:textColorSecondary">#ADB5BD</item>
+    </style>
+</resources>

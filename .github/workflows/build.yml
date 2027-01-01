@@ -1,0 +1,25 @@
+name: build
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - name: Install Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" >/dev/null
+      - run: sh tests/check-ui-kit.sh
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: "8.11.1", cache-provider: basic }
+      - run: gradle :ui-kit:testDebugUnitTest :ui-kit:assembleRelease --no-daemon
