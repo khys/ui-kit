@@ -14,3 +14,6 @@ grep -q "height(FlatTabHeight)" "$src" || { echo "FlatTab fixed height missing" 
 grep -q "includeFontPadding = false" "$src" || { echo "includeFontPadding=false missing" >&2; exit 1; }
 grep -q "LineHeightStyle.Trim.Both" "$src" || { echo "line height trim missing" >&2; exit 1; }
 echo "ui-kit guards OK"
+# 線画アイコンは ui-kit 側に置く（絵文字アイコンへ戻らないための入口）。
+grep -q "enum class FlatIconKind" ui-kit/src/main/java/io/github/khys/uikit/FlatIcons.kt \
+  || { echo "FlatIcons missing" >&2; exit 1; }
