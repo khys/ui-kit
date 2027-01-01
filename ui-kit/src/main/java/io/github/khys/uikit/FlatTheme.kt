@@ -383,24 +383,26 @@ fun FlatThemeModeSelector(
     mode: FlatThemeMode, onModeChange: (FlatThemeMode) -> Unit, modifier: Modifier = Modifier,
 ) {
     val p = flatPalette()
+    // 「システムに従う」は文字数が多いので、等分だと枠いっぱいで
+    // 窮屈になる（狭幅・大きいフォントで折り返す）。幅は 2:1:1。
     val options = listOf(
-        FlatThemeMode.System to "システムに従う",
-        FlatThemeMode.Light to "明るい",
-        FlatThemeMode.Dark to "暗い",
+        Triple(FlatThemeMode.System, "システムに従う", 2f),
+        Triple(FlatThemeMode.Light, "明るい", 1f),
+        Triple(FlatThemeMode.Dark, "暗い", 1f),
     )
     Row(modifier = modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (value, label) ->
+        options.forEachIndexed { index, (value, label, weight) ->
             val selected = mode == value
             Box(
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(weight)
                     .padding(start = if (index == 0) 0.dp else 6.dp)
                     .background(if (selected) p.secondaryFill else p.surface, FlatCardShape)
                     .border(1.dp, if (selected) flatAccent() else p.border, FlatCardShape)
                     .selectable(selected = selected, role = Role.RadioButton) { onModeChange(value) }
-                    .padding(vertical = 12.dp),
+                    .padding(horizontal = 4.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, fontSize = 14.sp, color = p.text,
+                Text(label, fontSize = 14.sp, color = p.text, maxLines = 1,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                     textAlign = TextAlign.Center)
             }
