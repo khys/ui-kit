@@ -377,36 +377,47 @@ fun FlatSwitchRow(
     }
 }
 
-/** 明暗切り替えの共通部品。選択の保存はアプリ側。 */
+/** 明暗切り替えの共通部品。選択の保存はアプリ側。
+ * 「システムに従う」は文字数が多く、3つを1行に並べると狭幅・
+ * 大きいフォント（320dp・1.3倍）では物理的に収まらないため、
+ * システムを全幅の1段目、明るい／暗いを2段目に置く。 */
 @Composable
 fun FlatThemeModeSelector(
     mode: FlatThemeMode, onModeChange: (FlatThemeMode) -> Unit, modifier: Modifier = Modifier,
 ) {
-    val p = flatPalette()
-    // 「システムに従う」は文字数が多いので、等分だと枠いっぱいで
-    // 窮屈になる（狭幅・大きいフォントで折り返す）。幅は 2:1:1。
-    val options = listOf(
-        Triple(FlatThemeMode.System, "システムに従う", 2f),
-        Triple(FlatThemeMode.Light, "明るい", 1f),
-        Triple(FlatThemeMode.Dark, "暗い", 1f),
-    )
-    Row(modifier = modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (value, label, weight) ->
-            val selected = mode == value
-            Box(
-                modifier = Modifier.weight(weight)
-                    .padding(start = if (index == 0) 0.dp else 6.dp)
-                    .background(if (selected) p.secondaryFill else p.surface, FlatCardShape)
-                    .border(1.dp, if (selected) flatAccent() else p.border, FlatCardShape)
-                    .selectable(selected = selected, role = Role.RadioButton) { onModeChange(value) }
-                    .padding(horizontal = 4.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, fontSize = 14.sp, color = p.text, maxLines = 1,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    textAlign = TextAlign.Center)
-            }
+    Column(modifier = modifier.fillMaxWidth()) {
+        ThemeModeOption(
+            "システムに従う", mode == FlatThemeMode.System,
+            Modifier.fillMaxWidth(),
+        ) { onModeChange(FlatThemeMode.System) }
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            ThemeModeOption(
+                "明るい", mode == FlatThemeMode.Light, Modifier.weight(1f),
+            ) { onModeChange(FlatThemeMode.Light) }
+            ThemeModeOption(
+                "暗い", mode == FlatThemeMode.Dark,
+                Modifier.weight(1f).padding(start = 6.dp),
+            ) { onModeChange(FlatThemeMode.Dark) }
         }
+    }
+}
+
+@Composable
+private fun ThemeModeOption(
+    label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit,
+) {
+    val p = flatPalette()
+    Box(
+        modifier = modifier
+            .background(if (selected) p.secondaryFill else p.surface, FlatCardShape)
+            .border(1.dp, if (selected) flatAccent() else p.border, FlatCardShape)
+            .selectable(selected = selected, role = Role.RadioButton) { onClick() }
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 14.sp, color = p.text,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            textAlign = TextAlign.Center)
     }
 }
 
