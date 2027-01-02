@@ -93,7 +93,7 @@ FamilyStore store = new FamilyStore();
 FamilySharing sharing = new FamilySharing(context, auth, store);
 
 auth.login(activity, (ok, message) -> { /* 状態行更新 */ });
-sharing.refresh((ok, message) -> { /* 家族・招待の再表示 */ });
+sharing.ensureFamily((ok, message) -> { /* 同期開始・再表示 */ });
 sharing.invite(email, (ok, message) -> { /* 招待結果 */ });
 ```
 
@@ -102,5 +102,18 @@ sharing.invite(email, (ok, message) -> { /* 招待結果 */ });
   既定のプロジェクト・キーはありません
 - 家族は2人固定、メール招待（メールは送らずアプリ内承認）。
   Firestore構造は `families/` と `invites/`（既存アプリと互換）
+- ログイン後は `ensureFamily()` を呼ぶこと。家族未所属で招待も
+  なければ1人家族を自動作成し、同一アカウントの複数端末間で
+  すぐ同期できる。招待が届いている間は自動作成せず承認/辞退を
+  提示し、辞退したら自動作成する。招待は後から追加できる
+  （1人家族から招待して2人になる）
 - 同期データ形式・セキュリティルール・画面はアプリ側の責務
 - ガード: `tests/check-family.sh`（自前OAuth・カスタムスキーム禁止）
+- **必須確認**: 配布経路ごとの署名SHA-1をすべてFirebase
+  （Android OAuthクライアント）へ登録すること。統一鍵
+  （ローカル/adb配布）とPlay署名鍵（Play配布。Play App Signingで
+  再署名されるため証明書が異なる）の2件。未登録だとGoogleログインが
+  NoCredentialExceptionになる（2027-01-02事故）。確認は
+  generatedApks APIで取得した実配布APKの証明書で行い
+  （Play Consoleのコピー値は鍵系譜証明書の場合がある）、
+  google-services.json の certificate_hash 一覧と照合する

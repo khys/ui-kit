@@ -6,6 +6,9 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.Collections;
+
 public class FamilyLogicTest {
     @Test
     public void normalizeEmailTrimsAndLowers() {
@@ -21,6 +24,57 @@ public class FamilyLogicTest {
         assertFalse(FamilyLogic.looksLikeEmail("a b@example.com"));
         assertFalse(FamilyLogic.looksLikeEmail("a@b@example.com"));
         assertFalse(FamilyLogic.looksLikeEmail(null));
+    }
+
+    @Test
+    public void autoCreateWhenLoggedInWithoutFamilyOrInvite() {
+        assertEquals(FamilyLogic.AutoCreateDecision.CREATE,
+                FamilyLogic.decideAutoCreate(true, false, 0));
+    }
+
+    @Test
+    public void autoCreateWaitsWhileInvitePending() {
+        assertEquals(FamilyLogic.AutoCreateDecision.WAIT_FOR_INVITE,
+                FamilyLogic.decideAutoCreate(true, false, 1));
+        // 辞退して招待が消えたら作成する。
+        assertEquals(FamilyLogic.AutoCreateDecision.CREATE,
+                FamilyLogic.decideAutoCreate(true, false, 0));
+    }
+
+    @Test
+    public void autoCreateSkipsWhenAlreadyMember() {
+        assertEquals(FamilyLogic.AutoCreateDecision.ALREADY_MEMBER,
+                FamilyLogic.decideAutoCreate(true, true, 0));
+        assertEquals(FamilyLogic.AutoCreateDecision.ALREADY_MEMBER,
+                FamilyLogic.decideAutoCreate(true, true, 1));
+    }
+
+    @Test
+    public void autoCreateSkipsWhenLoggedOut() {
+        assertEquals(FamilyLogic.AutoCreateDecision.NOT_LOGGED_IN,
+                FamilyLogic.decideAutoCreate(false, false, 0));
+    }
+
+    @Test
+    public void soloFamilyIdIsDeterministicPerUid() {
+        assertEquals(FamilyLogic.soloFamilyId("uid-a"),
+                FamilyLogic.soloFamilyId("uid-a"));
+        assertFalse(FamilyLogic.soloFamilyId("uid-a")
+                .equals(FamilyLogic.soloFamilyId("uid-b")));
+        assertTrue(FamilyLogic.soloFamilyId("uid-a").startsWith("solo-"));
+        assertFalse(FamilyLogic.soloFamilyId("uid-a").contains("uid-a"));
+    }
+
+    @Test
+    public void preferredFamilyPrefersTwoMembers() {
+        assertEquals(1, FamilyLogic.preferredFamilyIndex(
+                Arrays.asList(1, 2)));
+        assertEquals(0, FamilyLogic.preferredFamilyIndex(
+                Arrays.asList(2, 1)));
+        assertEquals(0, FamilyLogic.preferredFamilyIndex(
+                Collections.singletonList(1)));
+        assertEquals(-1, FamilyLogic.preferredFamilyIndex(
+                Collections.emptyList()));
     }
 
     @Test

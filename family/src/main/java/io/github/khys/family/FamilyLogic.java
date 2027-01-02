@@ -1,10 +1,75 @@
 package io.github.khys.family;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.List;
 import java.util.Locale;
 
 /** 家族共有の純ロジック（Android 非依存、単体テスト対象）。 */
 public final class FamilyLogic {
     private FamilyLogic() {}
+
+    /** ログイン後の1人家族自動作成の判定結果。 */
+    public enum AutoCreateDecision {
+        /** 家族未所属で招待もない。1人家族を作成して同期を始める。 */
+        CREATE,
+        /** 既に家族に所属している。何もしない。 */
+        ALREADY_MEMBER,
+        /** 承認待ち招待がある。自動作成せず承認/辞退を提示する。 */
+        WAIT_FOR_INVITE,
+        /** 未ログイン。何もしない。 */
+        NOT_LOGGED_IN
+    }
+
+    /**
+     * ログインしたら自動で同期を始めるための判定。
+     * 招待が届いている間は自動作成しない（承認すれば相手の家族に
+     * 入るため、先に1人家族を作ると所属が二重になる）。
+     * 辞退した後は招待が消えるので CREATE になる。
+     */
+    public static AutoCreateDecision decideAutoCreate(boolean loggedIn,
+            boolean hasFamily, int pendingInvitesToMe) {
+        if (!loggedIn) return AutoCreateDecision.NOT_LOGGED_IN;
+        if (hasFamily) return AutoCreateDecision.ALREADY_MEMBER;
+        if (pendingInvitesToMe > 0) return AutoCreateDecision.WAIT_FOR_INVITE;
+        return AutoCreateDecision.CREATE;
+    }
+
+    /**
+     * 1人家族のドキュメントID。uid から決定的に作ることで、
+     * 同一アカウントの複数端末が同時に初回ログインしても
+     * 家族が二重に作られない（後発は ALREADY_EXISTS で既存に寄る）。
+     * uid そのものはIDに出さない。
+     */
+    public static String soloFamilyId(String uid) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(
+                    ("family-solo:" + uid).getBytes(StandardCharsets.UTF_8));
+            StringBuilder out = new StringBuilder("solo-");
+            for (int i = 0; i < 16; i++) {
+                out.append(String.format(Locale.ROOT, "%02x", hash[i]));
+            }
+            return out.toString();
+        } catch (Exception e) {
+            // SHA-256 は全環境で使える。万一の場合は uid をそのまま使う。
+            return "solo-" + uid;
+        }
+    }
+
+    /**
+     * 所属家族が複数返ってきたときに選ぶ家族の添字。
+     * 1人家族を持ったまま相手の招待を承認すると所属が2件になるため、
+     * 2人の家族を優先する。無ければ先頭。空なら -1。
+     */
+    public static int preferredFamilyIndex(List<Integer> memberCounts) {
+        if (memberCounts == null || memberCounts.isEmpty()) return -1;
+        for (int i = 0; i < memberCounts.size(); i++) {
+            Integer count = memberCounts.get(i);
+            if (count != null && count >= 2) return i;
+        }
+        return 0;
+    }
 
     public static String normalizeEmail(String email) {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);

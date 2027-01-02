@@ -26,8 +26,11 @@ import java.util.UUID;
  *   メール自体は送らず、招待された側が Google ログインして
  *   アプリ内で承認する。
  *
- * 家族が成立するまではアプリ側は端末内だけに置く。成立後の同期は
- * アプリ側が families/{familyId}/ 配下で行う。
+ * ログインしたら ensureFamily() を呼ぶこと。家族未所属で招待も
+ * なければ1人家族を自動作成し、同一アカウントの複数端末間で
+ * すぐ同期できる。招待が届いている間は自動作成せず、承認/辞退を
+ * 提示する（辞退したら自動作成する）。招待は後から追加できる。
+ * 同期はアプリ側が families/{familyId}/ 配下で行う。
  * キャッシュは SharedPreferences "family_sharing"（既存互換）。
  */
 public final class FamilySharing {
@@ -150,7 +153,15 @@ public final class FamilySharing {
                     String familyId = "";
                     List<String> emails = new ArrayList<>();
                     if (docs != null && !docs.isEmpty()) {
-                        FamilyDoc family = docs.get(0);
+                        // 1人家族を持ったまま招待を承認すると所属が
+                        // 2件になるため、2人の家族を優先して選ぶ。
+                        List<Integer> counts = new ArrayList<>();
+                        for (FamilyDoc doc : docs) {
+                            counts.add(doc.getStringList("memberUids")
+                                    .size());
+                        }
+                        FamilyDoc family = docs.get(FamilyLogic
+                                .preferredFamilyIndex(counts));
                         familyId = family.id;
                         emails = family.getStringList("memberEmails");
                     }
@@ -199,6 +210,72 @@ public final class FamilySharing {
         } catch (Exception ignored) {
         }
         return out.toString();
+    }
+
+    // ---- ログイン後の自動作成 ----
+
+    /**
+     * ログイン後に呼ぶ。家族と招待の状態を取得し、未所属で招待も
+     * なければ1人家族を自動作成して同期を開始できる状態にする。
+     * 承認待ち招待がある間は作成せず、承認/辞退の提示に任せる。
+     * 既に所属していれば何もしない（同一アカウントの別端末も
+     * uid 一致で同じ家族に寄る）。
+     */
+    public void ensureFamily(Callback callback) {
+        if (!auth.loggedIn()) {
+            callback.onResult(false, "ログインしていません");
+            return;
+        }
+        refresh((ok, message) -> {
+            if (!ok) {
+                callback.onResult(false, message);
+                return;
+            }
+            ensureAfterRefresh(callback);
+        });
+    }
+
+    private void ensureAfterRefresh(Callback callback) {
+        FamilyLogic.AutoCreateDecision decision =
+                FamilyLogic.decideAutoCreate(auth.loggedIn(), hasFamily(),
+                        invitesToMe().size());
+        switch (decision) {
+            case CREATE:
+                createSoloFamily(callback);
+                break;
+            case WAIT_FOR_INVITE:
+                callback.onResult(true, "家族への招待が届いています");
+                break;
+            case ALREADY_MEMBER:
+                callback.onResult(true, "家族情報を更新しました");
+                break;
+            default:
+                callback.onResult(false, "ログインしていません");
+                break;
+        }
+    }
+
+    private void createSoloFamily(Callback callback) {
+        // ID は uid から決定的に作る。同一アカウントの複数端末が
+        // 同時に初回ログインしても家族が二重にならない。
+        String soloId = FamilyLogic.soloFamilyId(auth.uid());
+        Map<String, Object> fields = fieldsOf(
+                "memberUids", Arrays.asList(auth.uid()),
+                "memberEmails", Arrays.asList(auth.email()),
+                "createdBy", auth.uid(),
+                "createdAt", System.currentTimeMillis(),
+                "pendingInviteId", "");
+        store.createDoc("families", soloId, fields, (doc, error) -> {
+            if (error != null
+                    && !error.contains("すでに存在します")) {
+                callback.onResult(false,
+                        "同期を開始できませんでした: " + error);
+                return;
+            }
+            // 既に存在する場合は別端末が先に作った家族に寄る。
+            refresh((ok, message) -> callback.onResult(ok,
+                    ok ? "同期を開始しました" : message));
+        });
     }
 
     // ---- 招待 ----
@@ -326,8 +403,10 @@ public final class FamilySharing {
             if (!ok) {
                 callback.onResult(false, "辞退できませんでした: " + message);
             } else {
-                refresh((ok2, message2) ->
-                        callback.onResult(true, "招待を辞退しました"));
+                // 辞退したら、他に招待がなければ1人家族を自動作成して
+                // 同期を開始する（ensureFamily が判定する）。
+                ensureFamily((ok2, message2) -> callback.onResult(ok2,
+                        ok2 ? "招待を辞退しました" : message2));
             }
         });
     }
