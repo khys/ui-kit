@@ -22,17 +22,53 @@ public final class FamilyLogic {
     }
 
     /**
+     * 自分が自分宛てに出した招待かどうか。
+     * 同一アカウントの別端末で「招待が届いています。承認してください」
+     * と出して同期を止めてはいけない（自分の端末に承認は不要）。
+     * 旧版で自分宛て招待が作られて残っている場合も含め、
+     * 承認待ちとしては扱わない。
+     */
+    public static boolean isSelfInvite(String fromUid, String uid) {
+        return fromUid != null && !fromUid.isEmpty()
+                && uid != null && !uid.isEmpty()
+                && fromUid.equals(uid);
+    }
+
+    /** 自分宛て招待のうち、他者から届いたものの件数。 */
+    public static int countInvitesFromOthers(List<String> fromUids,
+            String uid) {
+        if (fromUids == null) return 0;
+        int count = 0;
+        for (String fromUid : fromUids) {
+            if (!isSelfInvite(fromUid, uid)) count++;
+        }
+        return count;
+    }
+
+    /**
      * ログインしたら自動で同期を始めるための判定。
-     * 招待が届いている間は自動作成しない（承認すれば相手の家族に
-     * 入るため、先に1人家族を作ると所属が二重になる）。
+     * 他者からの招待が届いている間は自動作成しない（承認すれば
+     * 相手の家族に入るため、先に1人家族を作ると所属が二重になる）。
      * 辞退した後は招待が消えるので CREATE になる。
+     * 自分が自分宛てに出した招待は数に入れないこと
+     * （countInvitesFromOthers で数える）。
+     * 既に家族に所属していれば、招待があっても同期は止めない。
      */
     public static AutoCreateDecision decideAutoCreate(boolean loggedIn,
-            boolean hasFamily, int pendingInvitesToMe) {
+            boolean hasFamily, int pendingInvitesFromOthers) {
         if (!loggedIn) return AutoCreateDecision.NOT_LOGGED_IN;
         if (hasFamily) return AutoCreateDecision.ALREADY_MEMBER;
-        if (pendingInvitesToMe > 0) return AutoCreateDecision.WAIT_FOR_INVITE;
+        if (pendingInvitesFromOthers > 0) {
+            return AutoCreateDecision.WAIT_FOR_INVITE;
+        }
         return AutoCreateDecision.CREATE;
+    }
+
+    /** 自分宛て招待の送信者uid一覧から判定する形。 */
+    public static AutoCreateDecision decideAutoCreate(boolean loggedIn,
+            boolean hasFamily, List<String> inviteFromUids, String uid) {
+        return decideAutoCreate(loggedIn, hasFamily,
+                countInvitesFromOthers(inviteFromUids, uid));
     }
 
     /**

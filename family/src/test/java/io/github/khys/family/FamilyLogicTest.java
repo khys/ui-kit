@@ -50,6 +50,45 @@ public class FamilyLogicTest {
     }
 
     @Test
+    public void selfInviteDoesNotBlockAutoCreate() {
+        // 自分宛て自分発の招待は承認待ちに数えず、自動作成へ進む
+        // （同一アカウントの別端末で承認を求めない）。
+        assertTrue(FamilyLogic.isSelfInvite("uid-me", "uid-me"));
+        assertFalse(FamilyLogic.isSelfInvite("uid-other", "uid-me"));
+        assertFalse(FamilyLogic.isSelfInvite("", "uid-me"));
+        assertFalse(FamilyLogic.isSelfInvite("uid-me", ""));
+        assertEquals(0, FamilyLogic.countInvitesFromOthers(
+                Arrays.asList("uid-me"), "uid-me"));
+        assertEquals(FamilyLogic.AutoCreateDecision.CREATE,
+                FamilyLogic.decideAutoCreate(true, false,
+                        Arrays.asList("uid-me"), "uid-me"));
+    }
+
+    @Test
+    public void inviteFromOtherStillWaits() {
+        // 他者からの招待は従来どおり承認/辞退を待つ。
+        assertEquals(1, FamilyLogic.countInvitesFromOthers(
+                Arrays.asList("uid-me", "uid-other"), "uid-me"));
+        assertEquals(FamilyLogic.AutoCreateDecision.WAIT_FOR_INVITE,
+                FamilyLogic.decideAutoCreate(true, false,
+                        Arrays.asList("uid-me", "uid-other"), "uid-me"));
+        assertEquals(FamilyLogic.AutoCreateDecision.WAIT_FOR_INVITE,
+                FamilyLogic.decideAutoCreate(true, false,
+                        Arrays.asList("uid-other"), "uid-me"));
+    }
+
+    @Test
+    public void memberWithInviteStillSyncs() {
+        // 所属済みなら招待があっても同期は止めない。
+        assertEquals(FamilyLogic.AutoCreateDecision.ALREADY_MEMBER,
+                FamilyLogic.decideAutoCreate(true, true,
+                        Arrays.asList("uid-other"), "uid-me"));
+        assertEquals(FamilyLogic.AutoCreateDecision.ALREADY_MEMBER,
+                FamilyLogic.decideAutoCreate(true, true,
+                        Arrays.asList("uid-me"), "uid-me"));
+    }
+
+    @Test
     public void autoCreateSkipsWhenLoggedOut() {
         assertEquals(FamilyLogic.AutoCreateDecision.NOT_LOGGED_IN,
                 FamilyLogic.decideAutoCreate(false, false, 0));

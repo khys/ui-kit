@@ -28,8 +28,11 @@ import java.util.UUID;
  *
  * ログインしたら ensureFamily() を呼ぶこと。家族未所属で招待も
  * なければ1人家族を自動作成し、同一アカウントの複数端末間で
- * すぐ同期できる。招待が届いている間は自動作成せず、承認/辞退を
- * 提示する（辞退したら自動作成する）。招待は後から追加できる。
+ * すぐ同期できる。他者からの招待が届いている間は自動作成せず、
+ * 承認/辞退を提示する（辞退したら自動作成する）。
+ * 自分が自分宛てに出した招待は承認待ちとして扱わず自動で
+ * 取り消す（同一アカウントの別端末に承認を求めない）。
+ * 招待は後から追加できる。
  * 同期はアプリ側が families/{familyId}/ 配下で行う。
  * キャッシュは SharedPreferences "family_sharing"（既存互換）。
  */
@@ -94,8 +97,23 @@ public final class FamilySharing {
         return memberEmails().size() >= 2;
     }
 
-    /** 自分宛ての保留中招待（キャッシュ）。 */
+    /**
+     * 自分宛ての保留中招待（キャッシュ、他者から届いたものだけ）。
+     * 自分が自分宛てに出した招待は承認対象ではないので除く
+     * （同一アカウントの別端末で承認を求めない）。
+     */
     public List<Invite> invitesToMe() {
+        List<Invite> out = new ArrayList<>();
+        for (Invite invite : rawInvitesToMe()) {
+            if (!FamilyLogic.isSelfInvite(invite.fromUid, auth.uid())) {
+                out.add(invite);
+            }
+        }
+        return out;
+    }
+
+    /** 自分宛ての保留中招待（キャッシュ、自分発も含む生データ）。 */
+    private List<Invite> rawInvitesToMe() {
         return readInvites(prefs().getString("invitesToMe", null));
     }
 
@@ -217,9 +235,14 @@ public final class FamilySharing {
     /**
      * ログイン後に呼ぶ。家族と招待の状態を取得し、未所属で招待も
      * なければ1人家族を自動作成して同期を開始できる状態にする。
-     * 承認待ち招待がある間は作成せず、承認/辞退の提示に任せる。
-     * 既に所属していれば何もしない（同一アカウントの別端末も
-     * uid 一致で同じ家族に寄る）。
+     * 他者からの承認待ち招待がある間は作成せず、承認/辞退の
+     * 提示に任せる（勝手に承認しない）。
+     * 自分が自分宛てに出した招待は承認待ちとして扱わず自動で
+     * 取り消してから判定する（同一アカウントの別端末で承認を
+     * 求めず、そのまま同期を始める）。
+     * 既に所属していれば何もしない（招待があっても同期は
+     * 止めない。同一アカウントの別端末も uid 一致で同じ家族に
+     * 寄る）。
      */
     public void ensureFamily(Callback callback) {
         if (!auth.loggedIn()) {
@@ -236,9 +259,31 @@ public final class FamilySharing {
     }
 
     private void ensureAfterRefresh(Callback callback) {
+        // 自分が自分宛てに出した招待は先に取り消す。取り消しに
+        // 失敗しても無視して判定へ進む（承認待ちには数えない）。
+        List<Invite> selfInvites = new ArrayList<>();
+        List<String> fromUids = new ArrayList<>();
+        for (Invite invite : rawInvitesToMe()) {
+            fromUids.add(invite.fromUid);
+            if (FamilyLogic.isSelfInvite(invite.fromUid, auth.uid())) {
+                selfInvites.add(invite);
+            }
+        }
+        cancelSelfInvites(selfInvites, 0, () -> {
+            if (!selfInvites.isEmpty()) {
+                // 取り消し結果をキャッシュへ反映してから判定する
+                // （「自分を招待中」の表示を残さない）。
+                refresh((ok, message) -> decideAndAct(fromUids, callback));
+                return;
+            }
+            decideAndAct(fromUids, callback);
+        });
+    }
+
+    private void decideAndAct(List<String> fromUids, Callback callback) {
         FamilyLogic.AutoCreateDecision decision =
                 FamilyLogic.decideAutoCreate(auth.loggedIn(), hasFamily(),
-                        invitesToMe().size());
+                        fromUids, auth.uid());
         switch (decision) {
             case CREATE:
                 createSoloFamily(callback);
@@ -253,6 +298,18 @@ public final class FamilySharing {
                 callback.onResult(false, "ログインしていません");
                 break;
         }
+    }
+
+    /** 自分宛て自分発の招待を順に取り消す（失敗は無視して続行）。 */
+    private void cancelSelfInvites(List<Invite> invites, int index,
+            Runnable done) {
+        if (index >= invites.size()) {
+            done.run();
+            return;
+        }
+        updateInviteStatus(invites.get(index), "cancelled",
+                (ok, message) -> cancelSelfInvites(invites, index + 1,
+                        done));
     }
 
     private void createSoloFamily(Callback callback) {
@@ -360,8 +417,12 @@ public final class FamilySharing {
         });
     }
 
-    /** 招待を承認して家族に入る。 */
+    /** 招待を承認して家族に入る。自分発の招待は承認対象ではない。 */
     public void acceptInvite(Invite invite, Callback callback) {
+        if (FamilyLogic.isSelfInvite(invite.fromUid, auth.uid())) {
+            callback.onResult(false, "自分の招待は承認できません");
+            return;
+        }
         store.getDoc("families/" + invite.familyId, (family, error) -> {
             if (error != null || family == null) {
                 callback.onResult(false, "家族が見つかりませんでした");
