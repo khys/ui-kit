@@ -78,3 +78,29 @@ dispatch.send(context, "manual", body, (ok, message) -> { /* 状態行更新 */ 
 - 実パッケージ名が送信先ルールの形式に合わないアプリは
   `config.withAppId("<代用ID>")` を使う
 - 送信結果をアプリ側ログへ残したい場合は `config.withLogger(...)`
+
+## 家族共有（family モジュール）
+
+UI部品とは別モジュール `:family`（Javaのみ、Compose依存なし）。
+必要なアプリだけが依存します。Googleログインは公式SDK方式のみ
+（Firebase Auth + Credential Manager）で、ブラウザリダイレクトや
+カスタムURIスキームは使いません。Android型OAuthクライアントでは
+カスタムスキームが許可されず、過去にログイン不能事故があったためです。
+
+```java
+FamilyAuth auth = new FamilyAuth(context);
+FamilyStore store = new FamilyStore();
+FamilySharing sharing = new FamilySharing(context, auth, store);
+
+auth.login(activity, (ok, message) -> { /* 状態行更新 */ });
+sharing.refresh((ok, message) -> { /* 家族・招待の再表示 */ });
+sharing.invite(email, (ok, message) -> { /* 招待結果 */ });
+```
+
+- Web型クライアントIDはアプリ側の `default_web_client_id` リソース
+  （google-servicesプラグイン生成）から読みます。ライブラリに
+  既定のプロジェクト・キーはありません
+- 家族は2人固定、メール招待（メールは送らずアプリ内承認）。
+  Firestore構造は `families/` と `invites/`（既存アプリと互換）
+- 同期データ形式・セキュリティルール・画面はアプリ側の責務
+- ガード: `tests/check-family.sh`（自前OAuth・カスタムスキーム禁止）

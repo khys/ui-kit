@@ -1,0 +1,22 @@
+plugins {
+    id "com.android.library"
+}
+
+android {
+    namespace "io.github.khys.family"
+    compileSdk 36
+    defaultConfig { minSdk 24 }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    // 公式SDK方式のみ: Firebase Auth + Credential Manager でログインし、
+    // Firestore SDK で読み書きする。自前OAuthは入れない。
+    api platform("com.google.firebase:firebase-bom:35.3.0")
+    api "com.google.firebase:firebase-auth"
+    api "com.google.firebase:firebase-firestore"
+    api "androidx.credentials:credentials:1.6.0"
+    api "androidx.credentials:credentials-play-services-auth:1.6.0"
+    api "com.google.android.libraries.identity.googleid:googleid:1.2.1"
+    testImplementation "junit:junit:4.13.2"
+}

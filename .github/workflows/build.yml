@@ -19,7 +19,7 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - name: Install Android SDK packages
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" >/dev/null
-      - run: sh tests/check-ui-kit.sh && sh tests/check-diagnostics.sh
+      - run: sh tests/check-ui-kit.sh && sh tests/check-diagnostics.sh && sh tests/check-family.sh
       - uses: gradle/actions/setup-gradle@v6
         with: { gradle-version: "8.11.1", cache-provider: basic }
-      - run: gradle :ui-kit:testDebugUnitTest :ui-kit:assembleRelease :diagnostics:testDebugUnitTest :diagnostics:assembleRelease --no-daemon
+      - run: gradle :ui-kit:testDebugUnitTest :ui-kit:assembleRelease :diagnostics:testDebugUnitTest :diagnostics:assembleRelease :family:testDebugUnitTest :family:assembleRelease --no-daemon
