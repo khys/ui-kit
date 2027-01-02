@@ -50,3 +50,31 @@ FlatTabBar {
 FlatIcon(FlatIconKind.Sun, tint = flatAccent())
 FlatIcon(FlatIconKind.Settings) // 省略時は補助文字色
 ```
+
+## 診断レポート送信（diagnostics モジュール）
+
+UI部品とは別モジュール `:diagnostics`（Javaのみ、Compose依存なし）。
+必要なアプリだけが依存します。仕組みだけを提供し、送信先はアプリ側から
+注入します。ライブラリに既定値はなく、未設定なら送信は無効です。
+
+```java
+ReportConfig config = ReportConfig.of(
+        "<FirebaseプロジェクトID>", "<APIキー>", "<アプリ表示名>");
+ReportDispatch dispatch = new ReportDispatch(config);
+
+// 手動送信（診断カードの「レポートを送信」ボタンから）
+dispatch.send(context, "manual", body, (ok, message) -> { /* 状態行更新 */ });
+
+// クラッシュ記録は次回起動時に kind="crash" で自動送信し、
+// 成功したらアプリ側のクラッシュ記録を消す。失敗時は再送待ちに残る。
+```
+
+- 匿名認証＋Firestore REST（SDKなし）。ドキュメントのフィールド集合は
+  `ReportSender.REQUIRED_FIELDS` で固定
+- 本文の生成（機微データの除外を含む）とクラッシュ記録はアプリ側の責務
+- 診断カードの見た目はアプリ側で ui-kit の部品（`FlatCard` /
+  `FlatButton` 等）を使って組む。説明文・再送ボタンの表示条件・
+  状態行の配線がアプリごとに違うため、カード自体は共通化しない
+- 実パッケージ名が送信先ルールの形式に合わないアプリは
+  `config.withAppId("<代用ID>")` を使う
+- 送信結果をアプリ側ログへ残したい場合は `config.withLogger(...)`
