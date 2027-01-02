@@ -84,7 +84,20 @@ public final class FamilyStore {
         });
     }
 
-    /** 既存ドキュメントがあると失敗する作成。 */
+    /**
+     * 既存ドキュメントがあると失敗する作成。
+     *
+     * トランザクション内で存在確認の get を行うため、アプリ側の
+     * セキュリティルールは「存在しないドキュメントの get」
+     * （allow get: resource == null）を許可している必要がある。
+     * resource.data を参照する read ルールだけだと、存在しない
+     * ドキュメントの get がルール評価エラーで権限拒否になり、
+     * 作成自体が失敗する（2027-01-02 実機事故。1人家族の
+     * 自動作成と招待作成の両方がこれを踏む）。
+     * 存在確認をやめて set で上書きする形にはしないこと:
+     * 既存の家族ドキュメントを上書きすると、相手メンバーや
+     * 保留中招待を消してしまう。
+     */
     public void createDoc(String collection, String documentId,
                           Map<String, Object> fields, DocCallback callback) {
         DocumentReference ref = db.collection(collection).document(documentId);

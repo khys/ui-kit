@@ -121,6 +121,47 @@ public final class FamilyLogic {
                 && e.indexOf(' ') < 0;
     }
 
+    /**
+     * エラーメッセージを診断レポート用の種別へ寄せる。
+     * メッセージ原文（メール・uid・URL等を含みうる）は残さない。
+     */
+    public static String errorKind(String message) {
+        String m = message == null ? "" : message;
+        if (m.isEmpty()) return "none";
+        if (m.contains("PERMISSION_DENIED") || m.contains("権限")) {
+            return "permission_denied";
+        }
+        if (m.contains("UNAUTHENTICATED") || m.contains("有効期限")) {
+            return "unauthenticated";
+        }
+        if (m.contains("UNAVAILABLE") || m.contains("通信")
+                || m.contains("UnknownHost") || m.contains("SocketTimeout")) {
+            return "unavailable";
+        }
+        if (m.contains("ALREADY_EXISTS") || m.contains("すでに存在")) {
+            return "already_exists";
+        }
+        if (m.contains("ログインしていません")) return "not_logged_in";
+        return "other";
+    }
+
+    /**
+     * 診断レポート用の家族共有状態1行。件数と状態だけを含み、
+     * メールアドレス・uid・家族IDは含めない。
+     */
+    public static String diagnosticLine(boolean loggedIn, boolean hasFamily,
+            boolean hasPartner, int invitesFromOthers, int selfInvites,
+            int invitesFromMe, String lastErrorKind) {
+        return "family: loggedIn=" + loggedIn
+                + " hasFamily=" + hasFamily
+                + " partner=" + hasPartner
+                + " invitesFromOthers=" + invitesFromOthers
+                + " selfInvites=" + selfInvites
+                + " invitesFromMe=" + invitesFromMe
+                + " lastError=" + (lastErrorKind == null
+                        || lastErrorKind.isEmpty() ? "none" : lastErrorKind);
+    }
+
     /** 例外メッセージを画面に出せる短い文へ寄せる。 */
     public static String friendlyErrorMessage(String raw) {
         String m = raw == null ? "" : raw;

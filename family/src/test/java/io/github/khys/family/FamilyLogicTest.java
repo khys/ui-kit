@@ -117,6 +117,33 @@ public class FamilyLogicTest {
     }
 
     @Test
+    public void errorKindClassifiesWithoutKeepingRawText() {
+        assertEquals("permission_denied",
+                FamilyLogic.errorKind("権限がありません"));
+        assertEquals("permission_denied",
+                FamilyLogic.errorKind("PERMISSION_DENIED: x"));
+        assertEquals("unavailable", FamilyLogic.errorKind("通信できませんでした"));
+        assertEquals("already_exists",
+                FamilyLogic.errorKind("すでに存在します"));
+        assertEquals("not_logged_in",
+                FamilyLogic.errorKind("ログインしていません"));
+        assertEquals("none", FamilyLogic.errorKind(""));
+        assertEquals("none", FamilyLogic.errorKind(null));
+        assertEquals("other", FamilyLogic.errorKind("something else"));
+    }
+
+    @Test
+    public void diagnosticLineHasCountsOnly() {
+        String line = FamilyLogic.diagnosticLine(true, false, false,
+                0, 1, 0, "permission_denied");
+        assertEquals("family: loggedIn=true hasFamily=false partner=false"
+                + " invitesFromOthers=0 selfInvites=1 invitesFromMe=0"
+                + " lastError=permission_denied", line);
+        assertTrue(FamilyLogic.diagnosticLine(false, false, false,
+                0, 0, 0, "").endsWith("lastError=none"));
+    }
+
+    @Test
     public void friendlyErrorMapsKnownCodes() {
         assertEquals("権限がありません",
                 FamilyLogic.friendlyErrorMessage("PERMISSION_DENIED x"));

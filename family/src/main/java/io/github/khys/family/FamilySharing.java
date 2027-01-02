@@ -145,6 +145,33 @@ public final class FamilySharing {
         prefs().edit().clear().apply();
     }
 
+    /** 直近の家族共有エラーの種別だけを残す（原文は残さない）。 */
+    private void recordError(String message) {
+        prefs().edit().putString("lastErrorKind",
+                FamilyLogic.errorKind(message)).apply();
+    }
+
+    private void clearError() {
+        prefs().edit().remove("lastErrorKind").apply();
+    }
+
+    /**
+     * 診断レポート用の家族共有状態1行（件数と状態のみ。
+     * メールアドレス・uid・家族IDは含めない）。
+     */
+    public String diagnosticLine() {
+        int self = 0;
+        for (Invite invite : rawInvitesToMe()) {
+            if (FamilyLogic.isSelfInvite(invite.fromUid, auth.uid())) {
+                self++;
+            }
+        }
+        return FamilyLogic.diagnosticLine(auth.loggedIn(), hasFamily(),
+                hasPartner(), invitesToMe().size(), self,
+                invitesFromMe().size(),
+                prefs().getString("lastErrorKind", ""));
+    }
+
     private static Map<String, Object> fieldsOf(Object... keyValues) {
         Map<String, Object> fields = new LinkedHashMap<>();
         for (int i = 0; i + 1 < keyValues.length; i += 2) {
@@ -164,6 +191,7 @@ public final class FamilySharing {
         store.queryArrayContains("families", "memberUids", auth.uid(),
                 (docs, error) -> {
                     if (error != null) {
+                        recordError(error);
                         callback.onResult(false,
                                 "家族情報を取得できませんでした: " + error);
                         return;
@@ -325,10 +353,12 @@ public final class FamilySharing {
         store.createDoc("families", soloId, fields, (doc, error) -> {
             if (error != null
                     && !error.contains("すでに存在します")) {
+                recordError(error);
                 callback.onResult(false,
                         "同期を開始できませんでした: " + error);
                 return;
             }
+            clearError();
             // 既に存在する場合は別端末が先に作った家族に寄る。
             refresh((ok, message) -> callback.onResult(ok,
                     ok ? "同期を開始しました" : message));

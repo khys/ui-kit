@@ -121,3 +121,13 @@ sharing.invite(email, (ok, message) -> { /* 招待結果 */ });
   generatedApks APIで取得した実配布APKの証明書で行い
   （Play Consoleのコピー値は鍵系譜証明書の場合がある）、
   google-services.json の certificate_hash 一覧と照合する
+- **必須確認（Firestoreルール）**: `createDoc` はトランザクション内で
+  存在確認の get を行うため、アプリ側ルールは families と invites の
+  両方で get と list を分け、存在しないドキュメントの get
+  （`allow get: if signedIn() && resource == null;`）を許可すること。
+  `resource.data` を参照する read ルールだけだと、1人家族の自動作成と
+  招待作成が権限拒否になる（2027-01-02事故、v0.1.12で明記）。
+  存在確認をやめて set 上書きにはしないこと（相手メンバーや保留中
+  招待を消してしまう）
+- 診断レポート用に `sharing.diagnosticLine()`（ログイン有無、家族所属、
+  招待件数、直近エラー種別。メール・uid・家族IDは含めない）がある
